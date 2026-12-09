@@ -30,7 +30,6 @@
       <span id="roleBadge" class="badge"></span>
       <button id="logoutBtn" class="btn btn-light-outline" type="button">Log Out</button>
     </div>
-
   </header>
 
   <main>
@@ -48,7 +47,6 @@
         <div class="hero-spacer" aria-hidden="true"></div>
 
         <div class="hero-content">
-          <!-- Highlighted DNSC Logo Showcase -->
           <div class="logo-spotlight" tabindex="0" title="Davao del Norte State College">
             <div class="logo-glow"></div>
             <img
@@ -63,7 +61,6 @@
           <h1 class="hero-heading">
             Hello, <span class="hero-highlight">DNSCians!</span>
           </h1>
-
 
           <p class="hero-description">
             Skip repetitive and manual clearance steps. Track office sign-offs, resolve holds, and download your clearance slip in one system.
@@ -96,7 +93,6 @@
                 type="text"
                 id="username"
                 name="username"
-
                 required
                 placeholder="Username or Student ID (e.g. 2024-00123)"
                 autocomplete="username"
@@ -119,7 +115,6 @@
                 aria-label="Show password"
                 title="Show password"
               >
-                <!-- Eye icon (shown while password is hidden) -->
                 <svg
                   class="icon-eye"
                   viewBox="0 0 24 24"
@@ -129,14 +124,12 @@
                   stroke="currentColor"
                   stroke-width="2"
                   stroke-linecap="round"
-
                   stroke-linejoin="round"
                   aria-hidden="true"
                 >
                   <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
                   <circle cx="12" cy="12" r="3" />
                 </svg>
-                <!-- Eye-off icon (shown while password is visible) -->
                 <svg
                   class="icon-eye-off hidden"
                   viewBox="0 0 24 24"
@@ -162,7 +155,6 @@
 
           <div id="authMessage" class="alert hidden" role="alert"></div>
 
-
           <div class="role-selector-box">
             <span class="role-hint-label">Quick fill role hint</span>
             <div class="role-pills">
@@ -175,46 +167,81 @@
       </div>
     </section>
 
-    
     <div id="workspaceContainer" class="workspace-container hidden">
-      <!-- Student View -->
-      <section id="studentSection" class="card hidden">
-        <div class="section-head">
+
+      <!-- ===================== STUDENT DASHBOARD ===================== -->
+      <section id="studentSection" class="student-dash hidden">
+
+        <!-- Welcome banner -->
+        <div class="welcome-banner">
           <div>
-            <h2>Clearance Status</h2>
-            <p id="studentMeta" class="muted"></p>
+            <span class="banner-kicker">Student Dashboard</span>
+            <h2 id="welcomeName">Welcome!</h2>
+            <p id="studentMeta"></p>
           </div>
           <span id="overallStatus" class="status-pill"></span>
         </div>
-<div id="studentMessage" class="alert hidden" role="alert"></div>
-        <p id="deadlineInfo" class="info-banner"></p>
 
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Office</th>
-                <th>Status</th>
+        <div id="studentMessage" class="alert hidden" role="alert"></div>
 
-                <th>Remarks</th>
-              </tr>
-            </thead>
-            <tbody id="clearanceTableBody"></tbody>
-          </table>
+        <!-- Summary cards -->
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span class="stat-label">Overall Status</span>
+            <span id="statOverall" class="stat-value">-</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Offices Cleared</span>
+            <span id="statCleared" class="stat-value">-</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Deadline</span>
+            <span id="statDeadline" class="stat-value stat-small">-</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Days Left</span>
+            <span id="statDaysLeft" class="stat-value">-</span>
+          </div>
         </div>
 
-             <div id="slipBox" class="slip-box hidden">
-       <h3>Clearance Slip</h3>
-       <p class="muted">Show this QR code or the short code to any office to verify your clearance.</p>
-       <div id="qrTarget" class="qr-canvas"></div>
-       <p id="slipToken" class="slip-code"></p>
-       <button id="printSlipBtn" type="button" class="btn-download">Print Slip</button>
-     </div>
+        <!-- Office table + progress -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Office Clearance</h2>
+            <span id="progressText" class="progress-text"></span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+          <p id="deadlineInfo" class="info-banner"></p>
 
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Office</th>
+                  <th>Status</th>
+                  <th>Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="clearanceTableBody">
+                <tr><td colspan="3" class="empty-row">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Clearance slip (only shown when fully cleared) -->
+        <div id="slipBox" class="card slip-card slip-box hidden">
+          <h3>Clearance Slip</h3>
+          <p class="muted">Show this QR code or the short code to any office to verify your clearance.</p>
+          <div id="qrTarget" class="qr-canvas"></div>
+          <p id="slipToken" class="slip-code"></p>
+          <button id="printSlipBtn" type="button" class="btn-small">Print Slip</button>
+        </div>
       </section>
 
-      <!-- Office Staff View -->
-           <!-- Office Staff View -->
+      <!-- ===================== OFFICE STAFF VIEW ===================== -->
       <section id="staffSection" class="role-panel hidden">
         <div class="panel-banner">
           <span class="panel-kicker">Office Staff</span>
@@ -247,12 +274,11 @@
             </div>
           </form>
 
-
           <div id="staffMessage" class="alert hidden" role="status"></div>
         </div>
       </section>
 
-      <!-- Admin / Registrar View -->
+      <!-- ===================== ADMIN / REGISTRAR VIEW ===================== -->
       <section id="adminSection" class="role-panel hidden">
         <div class="panel-banner">
           <span class="panel-kicker">Registrar / Admin</span>
@@ -279,29 +305,17 @@
               <strong>XML</strong>
               <span>For office systems</span>
               <button type="button" class="pill-btn" data-format="xml">Load XML</button>
-
             </div>
           </div>
 
-          <pre id="reportPreview" class="code-box">Select a format to load report data.</pre>       <button id="downloadReportBtn" type="button" class="btn-download hidden">Download</button>
+          <pre id="reportPreview" class="code-box">Select a format to load report data.</pre>
+          <button id="downloadReportBtn" type="button" class="btn-download hidden">Download</button>
         </div>
-      </section>
-
-      <!-- Admin / Registrar View -->
-      <section id="adminSection" class="card hidden">
-        <h2>Registrar Reports</h2>
-        <p class="muted">Export clearance reports from the Hub API.</p>
-        <div class="btn-row">
-          <button type="button" class="pill-btn" data-format="json">JSON</button>
-          <button type="button" class="pill-btn" data-format="csv">CSV</button>
-          <button type="button" class="pill-btn" data-format="xml">XML</button>
-        </div>
-        <pre id="reportPreview" class="code-box">Select a format to load report data.</pre>
       </section>
     </div>
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
