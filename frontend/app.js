@@ -1,3 +1,8 @@
+// ============================================================
+// IMPORTANT: this must match the address where your Hub API runs.
+//   Flask default        -> http://127.0.0.1:5000
+//   uvicorn --port 8000  -> http://127.0.0.1:8000
+// ============================================================
 const API_BASE_URL = "http://127.0.0.1:5000";
 
 const state = {
@@ -17,14 +22,25 @@ const els = {
   authMessage: document.getElementById("authMessage"),
   roleBadge: document.getElementById("roleBadge"),
   logoutBtn: document.getElementById("logoutBtn"),
+
+  // student dashboard
   studentSection: document.getElementById("studentSection"),
   studentMessage: document.getElementById("studentMessage"),
+  welcomeName: document.getElementById("welcomeName"),
   studentMeta: document.getElementById("studentMeta"),
   overallStatus: document.getElementById("overallStatus"),
+  statOverall: document.getElementById("statOverall"),
+  statCleared: document.getElementById("statCleared"),
+  statDeadline: document.getElementById("statDeadline"),
+  statDaysLeft: document.getElementById("statDaysLeft"),
+  progressText: document.getElementById("progressText"),
+  progressFill: document.getElementById("progressFill"),
   deadlineInfo: document.getElementById("deadlineInfo"),
   clearanceTableBody: document.getElementById("clearanceTableBody"),
   slipBox: document.getElementById("slipBox"),
   slipToken: document.getElementById("slipToken"),
+
+  // staff + admin
   staffSection: document.getElementById("staffSection"),
   staffOfficeInfo: document.getElementById("staffOfficeInfo"),
   staffActionForm: document.getElementById("staffActionForm"),
@@ -164,12 +180,17 @@ function renderRoleView() {
   }
 }
 
+// ============================================================
+// STUDENT DASHBOARD
+// ============================================================
+
 // Builds one table row safely: textContent never runs HTML or scripts
 function buildOfficeRow(item) {
   const tr = document.createElement("tr");
   const isCleared = item.status === "CLEARED";
 
   const tdOffice = document.createElement("td");
+  tdOffice.className = "office-name";
   tdOffice.textContent = item.office;
 
   const tdStatus = document.createElement("td");
@@ -185,38 +206,129 @@ function buildOfficeRow(item) {
   return tr;
 }
 
+// Number of days from today until a date string. Returns null if the date is not valid.
+function daysUntil(dateStr) {
+  const d = new Date(dateStr);
+  if (isNaN(d)) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  d.setHours(0, 0, 0, 0);
+  return Math.round((d - today) / 86400000);
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr);
+  if (isNaN(d)) return dateStr;
+  return d.toLocaleDateString("en-PH", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+function showEmptyRow(message) {
+  els.clearanceTableBody.innerHTML = "";
+  const tr = document.createElement("tr");
+  const td = document.createElement("td");
+  td.colSpan = 3;
+  td.className = "empty-row";
+  td.textContent = message;
+  tr.appendChild(td);
+  els.clearanceTableBody.appendChild(tr);
+}
+
 async function loadStudentClearance() {
   hideAlert(els.studentMessage);
   try {
     const data = await apiRequest("/api/clearance/me");
-    els.studentMeta.textContent = `${data.name || state.user} — ${data.program || ""}`;
+    const offices = data.offices || [];
+
+    // --- Banner ---
+    els.welcomeName.textContent = `Welcome, ${data.name || state.user}!`;
+    els.studentMeta.textContent = data.program
+      ? `${data.program}${data.year ? " • Year " + data.year : ""}`
+      : "";
 
     const clearedAll = data.overall_status === "CLEARED";
-    els.overallStatus.textContent = data.overall_status || "PENDING";
+    const overallText = data.overall_status || "PENDING";
+    els.overallStatus.textContent = overallText;
     els.overallStatus.className = `status-pill ${clearedAll ? "status-cleared" : "status-hold"}`;
 
-    els.deadlineInfo.textContent = data.deadline
-      ? `Clearance Deadline: ${data.deadline}`
-      : "Clearance deadline will load from the Hub API.";
+    // --- Summary cards ---
+    const clearedCount = offices.filter((o) => o.status === "CLEARED").length;
+    els.statOverall.textContent = overallText;
+    els.statCleared.textContent = `${clearedCount} / ${offices.length}`;
 
-    els.clearanceTableBody.innerHTML = ""; // empty the table (no API data here)
-    (data.offices || []).forEach((item) => {
-      els.clearanceTableBody.appendChild(buildOfficeRow(item));
-    });
+    if (data.deadline) {
+      els.statDeadline.textContent = formatDate(data.deadline);
+      const left = daysUntil(data.deadline);
+      els.statDaysLeft.textContent =
+        left === null ? "-" : left < 0 ? "Past due" : String(left);
+      els.deadlineInfo.textContent = `Clearance Deadline: ${formatDate(data.deadline)}`;
+    } else {
+      els.statDeadline.textContent = "-";
+      els.statDaysLeft.textContent = "-";
+      els.deadlineInfo.textContent = "Clearance deadline will load from the Hub API.";
+    }
 
+    // --- Progress bar ---
+    const percent = offices.length
+      ? Math.round((clearedCount / offices.length) * 100)
+      : 0;
+    els.progressFill.style.width = `${percent}%`;
+    els.progressText.textContent = `${percent}% complete`;
+
+    // --- Office table ---
+    els.clearanceTableBody.innerHTML = "";
+    if (offices.length === 0) {
+      showEmptyRow("No office records yet.");
+    } else {
+      offices.forEach((item) => {
+        els.clearanceTableBody.appendChild(buildOfficeRow(item));
+      });
+    }
+
+    // --- Slip (only when fully cleared) ---
     if (clearedAll && data.slip_token) {
       els.slipBox.classList.remove("hidden");
-      els.slipToken.textContent = data.slip_token;      renderSlipQr(data.slip_token);
+      els.slipToken.textContent = data.slip_token;
+      renderSlipQr(data.slip_token);
     } else {
       els.slipBox.classList.add("hidden");
     }
   } catch (err) {
     if (err.message === "Session expired") return; // already handled
+    showEmptyRow("Could not load your clearance.");
     showAlert(els.studentMessage, `Could not load clearance: ${err.message}`);
   }
 }
 
-// ---------- Login ----------
+// ---------- Clearance slip: QR code + print ----------
+function renderSlipQr(token) {
+  const target = document.getElementById("qrTarget");
+  target.innerHTML = ""; // clear any previous QR (no API data is inserted here)
+
+  if (typeof QRCode === "undefined") {
+    // Library did not load (offline?). The short code below still works.
+    target.textContent = "QR unavailable. Use the short code below.";
+    return;
+  }
+
+  new QRCode(target, {
+    text: token,
+    width: 160,
+    height: 160,
+    correctLevel: QRCode.CorrectLevel.M,
+  });
+}
+
+document
+  .getElementById("printSlipBtn")
+  .addEventListener("click", () => window.print());
+
+// ============================================================
+// LOGIN
+// ============================================================
 els.loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   hideAlert(els.authMessage);
@@ -244,7 +356,9 @@ els.loginForm.addEventListener("submit", async (e) => {
   }
 });
 
-// ---------- Staff: sign off / hold ----------
+// ============================================================
+// STAFF: sign off / hold
+// ============================================================
 els.staffActionForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   hideAlert(els.staffMessage);
@@ -271,7 +385,26 @@ els.staffActionForm.addEventListener("submit", async (e) => {
   }
 });
 
-// ---------- Admin: report preview + download ----------
+// Staff form: reason is required only for HOLD
+const actionSelect = document.getElementById("clearanceAction");
+const reasonInput = document.getElementById("clearanceReason");
+
+function syncReasonField() {
+  const isHold = actionSelect.value === "HOLD";
+  reasonInput.required = isHold;
+  reasonInput.placeholder = isHold
+    ? "Reason is required for a HOLD"
+    : "Optional note";
+}
+
+actionSelect.addEventListener("change", syncReasonField);
+// form.reset() puts the dropdown back to CLEARED, so refresh the field too
+els.staffActionForm.addEventListener("reset", () => setTimeout(syncReasonField, 0));
+syncReasonField();
+
+// ============================================================
+// ADMIN: report preview + download
+// ============================================================
 let currentReport = { format: "", text: "" };
 const downloadBtn = document.getElementById("downloadReportBtn");
 
@@ -317,49 +450,14 @@ downloadBtn.addEventListener("click", () => {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
-
 });
+
+// ============================================================
+// LOGOUT + START
+// ============================================================
 els.logoutBtn.addEventListener("click", () => {
   clearSession();
   renderRoleView();
 });
 
 renderRoleView();
-// ---------- Staff form: reason is required only for HOLD ----------
-const actionSelect = document.getElementById("clearanceAction");
-const reasonInput = document.getElementById("clearanceReason");
-
-function syncReasonField() {
-  const isHold = actionSelect.value === "HOLD";
-  reasonInput.required = isHold;
-  reasonInput.placeholder = isHold
-    ? "Reason is required for a HOLD"
-    : "Optional note";
-}
-
-actionSelect.addEventListener("change", syncReasonField);
-// form.reset() puts the dropdown back to CLEARED, so refresh the field too
-els.staffActionForm.addEventListener("reset", () => setTimeout(syncReasonField, 0));
-syncReasonField();
-// ---------- Clearance slip: QR code + print ----------
-function renderSlipQr(token) {
-  const target = document.getElementById("qrTarget");
-  target.innerHTML = ""; // clear any previous QR (no API data is inserted here)
-
-  if (typeof QRCode === "undefined") {
-    // Library did not load (offline?). The short code below still works.
-    target.textContent = "QR unavailable. Use the short code below.";
-    return;
-  }
-
-  new QRCode(target, {
-    text: token,
-    width: 160,
-    height: 160,
-    correctLevel: QRCode.CorrectLevel.M,
-  });
-}
-
-document
-  .getElementById("printSlipBtn")
-  .addEventListener("click", () => window.print()); 
